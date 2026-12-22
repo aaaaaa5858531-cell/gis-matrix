@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10283f">
+<title>GIS MATRIX | المنظومة الجغرافية التفاعلية</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{--navy:#142d4e;--blue:#315bdc;--cyan:#08a6b5;--ink:#18364f;--muted:#71869a;--sand:#f3f6fb;--mint:#e8f7f6}
+*{box-sizing:border-box}html,body{height:100%;width:100%;margin:0;overflow:hidden;font-family:Tahoma,Arial,sans-serif;background:#eaf2f4;color:var(--ink)}
+#map2d,#map3d{position:absolute;inset:0;width:100%;height:100%;z-index:1}#map3d{display:none}
+.topbar{position:absolute;z-index:900;top:8px;right:10px;left:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;pointer-events:none}
+.brand,.top-actions{pointer-events:auto;background:#fffF;border:1px solid #ffffffcc;backdrop-filter:blur(12px);border-radius:16px;box-shadow:0 6px 25px #10283f20;padding:9px 13px}
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 11px;max-width:100%;}.mark{width:32px;height:32px;flex:0 0 32px;border-radius:13px;background:linear-gradient(145deg,#315bdc,#08a6b5);display:grid;place-items:center;color:white;font-size:22px}
+.brand h1{font-size:15px;margin:0;color:var(--navy)}.brand small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.top-actions{display:flex;justify-content:center;gap:5px;padding:4px 7px;border-radius:13px}.top-actions button{padding:6px 9px;font-size:10px;min-width:48px}button,select,input{font-family:inherit}button{border:0;border-radius:10px;background:linear-gradient(135deg,#315bdc,#08a6b5);color:#fff;padding:9px 11px;font-size:12px;cursor:pointer}button.secondary{background:#edf4f8;color:#23445d}button.active{background:#0d426b;color:#fff}
+.sidebar{position:absolute;z-index:700;top:112px;right:12px;bottom:12px;width:min(355px,calc(100vw - 24px));background:#fffffff2;backdrop-filter:blur(16px);border:1px solid #fff;border-radius:19px;box-shadow:0 10px 34px #10283f24;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;gap:4px;padding:9px;border-bottom:1px solid #e9eff3;overflow:auto}.tab{flex:1;white-space:nowrap;background:#edf3f7;color:#34536b;padding:9px 8px}.tab.active{background:var(--navy);color:white}
+.content{padding:12px;overflow:auto;flex:1}.section{display:none}.section.active{display:block}
+h2{font-size:15px;margin:0 0 9px;color:var(--navy)}h3{font-size:12px;margin:13px 0 7px;color:#34536b}
+p.hint{font-size:11px;line-height:1.7;color:#718398;margin:5px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{background:#f1f6f9;color:#23465f;text-align:right;padding:11px;border:1px solid #e4edf2}.tool b{display:block;font-size:12px;margin-bottom:4px}.tool span{font-size:10px;color:#72879a}
+.row{display:flex;gap:6px;margin:7px 0}.row>*{flex:1;min-width:0}
+input,select{width:100%;border:1px solid #dbe6ed;border-radius:10px;padding:10px;background:#f8fbfd;color:#193a53;font-size:12px}
+.status{background:var(--navy);color:#fff;padding:10px 11px;border-radius:12px;font-size:11px;line-height:1.7;margin-top:8px}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.stat{background:#f1f6f9;border-radius:12px;padding:10px}.stat b{display:block;font-size:16px;color:#174d76}.stat small{font-size:10px;color:#72879a}
+.layerline{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid #edf1f4;font-size:12px}.layerline input{width:auto}
+#results{font-size:11px;line-height:1.8;margin-top:8px;color:#34536b}
+.map-tools{position:absolute;z-index:850;left:12px;bottom:78px;top:auto;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;max-width:min(440px,calc(100vw - 24px));align-items:center;}
+.map-tools button{box-shadow:0 3px 14px #10283f30;padding:9px 10px;font-size:10px;white-space:nowrap}
+.sidebar.collapsed{display:none}
+#showPanel{display:none}
+.vehicle-marker{background:transparent;border:0;line-height:1}
+.vehicle-shell{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#ffffffed;border:2px solid #fff;box-shadow:0 4px 14px #10283f55;font-size:24px;transform-origin:center}
+.vehicle-shell.walk{width:34px;height:34px;font-size:21px;background:#fff}.vehicle-shell.car{width:43px;height:43px;border:2px solid #fff;background:linear-gradient(145deg,#e8fbff,#fff);}
+.route-pin{width:20px;height:20px;border-radius:50%;background:#0b8fb5;border:4px solid white;box-shadow:0 2px 9px #12324a66}
+.route-pin.end{background:#e58a35}
+.route-details{margin-top:9px;background:#f2f8fa;border:1px solid #deebf0;border-radius:13px;padding:10px;color:#23465f;font-size:11px;line-height:1.8}
+.route-details h3{margin:0 0 6px;font-size:12px;color:#12324a}
+.route-details .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.route-details .detail{background:white;border-radius:8px;padding:7px}
+.route-details b{display:block;color:#0b709b;font-size:12px}
+.route-details small{color:#71899a;font-size:9px}
+
+.route-motion{stroke-dasharray:9 10;animation:routeDash 1.1s linear infinite}
+@keyframes routeDash{to{stroke-dashoffset:-38}}
+.map-tools button.secondary{background:#fff;color:#17425c}
+
+.leaflet-control-attribution{font-size:9px!important}.maplibregl-ctrl-attrib{font-size:9px!important}
+#boot{position:absolute;z-index:2000;inset:0;background:linear-gradient(145deg,#10283f,#176b91);color:white;display:grid;place-items:center;text-align:center}
+.spinner{width:32px;height:32px;border:3px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}@keyframes spin{to{transform:rotate(360deg)}}
+.measure-label{background:#123b5b;color:#fff;border:0;border-radius:6px;padding:3px 6px}
+@media(max-width:650px){.topbar{top:6px;right:7px;left:7px;gap:4px}.brand{padding:5px 9px;gap:7px}.mark{width:29px;height:29px;flex-basis:29px;font-size:17px}.brand h1{font-size:13px;line-height:1.25}.brand small{font-size:8px;margin-top:2px}.top-actions{padding:3px 6px;gap:4px}.top-actions button{padding:5px 8px;font-size:9px;min-width:43px}.sidebar{top:101px;right:7px;bottom:7px;width:min(335px,calc(100vw - 14px));max-height:57vh}.map-tools{bottom:8px;left:7px;max-width:calc(100vw - 14px);gap:5px;padding-bottom:env(safe-area-inset-bottom)}.map-tools button{padding:7px 9px;font-size:9px}.tabs{padding:7px}.tab{font-size:10px;padding:8px 6px}.content{padding:10px}}
+</style><style>#bar3d{display:none;position:absolute;z-index:850;bottom:28px;right:8px;width:min(250px,70vw);flex-direction:column;gap:6px;background:#fffffff0;padding:9px;border-radius:14px;box-shadow:0 4px 18px #0003;font-size:12px}#bar3d form{display:flex;gap:4px}#bar3d input,#bar3d select,#bar3d button{font:inherit;padding:6px;min-width:0}#q3d{flex:1}#exag{width:100%}</style><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+body,button,input,select,.leaflet-container,.maplibregl-map{font-family:Cairo,Tahoma,sans-serif!important}
+button{border-radius:12px!important;font-weight:600;transition:transform .15s}button:active{transform:scale(.96)}
+input,select{border-radius:12px!important}
+.brand,.top-actions{background:#ffffffe8!important;box-shadow:0 8px 28px #10283f30!important}
+.brand h1{background:linear-gradient(90deg,#315bdc,#08a6b5);-webkit-background-clip:text;background-clip:text;color:transparent}
+#boot{background:radial-gradient(circle at 50% 35%,#2b55c9,#0b1d3a)!important}
+#tog3d{display:none;position:absolute;z-index:860;right:8px;bottom:78px;padding:9px 14px;border:0;color:#fff;background:linear-gradient(135deg,#315bdc,#08a6b5);box-shadow:0 4px 16px #0004}
+#bar3d{bottom:130px!important;max-height:50vh;overflow:auto}#hide3d{align-self:flex-start;background:#eef2f8!important;color:#142d4e!important;border:0}
+</style><style>#printHead{display:none}@media print{.topbar,.map-tools,#sidebar,#showPanel,#tog3d,#bar3d,#boot{display:none!important}#printHead{display:block;position:fixed;top:0;left:0;right:0;z-index:9999;background:#fff;padding:8px;font-size:12px;direction:rtl;text-align:center}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><style>.gx h4{margin:18px 2px 8px;font-size:13px;color:#315bdc}
+.gx-card{background:#fff;border:1px solid #e1e8f3;border-radius:14px;margin:0 0 10px;padding:0 12px;box-shadow:0 3px 10px #142d4e12}
+.gx-card summary{cursor:pointer;padding:12px 0;font-weight:600;display:flex;gap:10px;align-items:center;list-style:none}.gx-card summary::after{content:"⌄";margin-inline-start:auto}
+.gx-card[open]{border-color:#315bdc}.gx-card i{font-style:normal;background:#eef3ff;border-radius:10px;width:32px;height:32px;display:grid;place-items:center}
+.gx-card p{font-size:11.5px;line-height:1.7;color:#64788e;margin:0 0 10px}
+.gx-card>button,.gx-card>input{width:100%;margin:0 0 10px;box-sizing:border-box}
+.gx-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.gx-row button{flex:1;font-size:11px;background:#eef3ff!important;color:#142d4e!important;border:0;padding:8px}
+.gx-set{display:block;font-size:12px}.gx-set input{width:100%;margin-top:4px;box-sizing:border-box}
+.gx-res{background:#f3f7ff;border-radius:14px;padding:10px 12px;margin:14px 0}.gx-all{padding:12px}</style><style>
+#sidebar{background:linear-gradient(165deg,#0d1b36,#17305c)!important;color:#eaf1ff!important}
+#sidebar h1,#sidebar h2,#sidebar h3,#sidebar small,#sidebar b,#sidebar label{color:#eaf1ff!important}
+#sidebar .hint{color:#b6c6e4!important}
+#sidebar .tab{background:#213a68!important;color:#dbe7ff!important;border:0!important}#sidebar .tab.active{background:linear-gradient(135deg,#4f6ef7,#0fb5c4)!important;color:#fff!important}
+#sidebar input,#sidebar select{background:#0b1730!important;color:#fff!important;border:1px solid #3b5690!important}
+#sidebar button:not(.tab){background:linear-gradient(135deg,#4f6ef7,#0e9fb4)!important;color:#fff!important;border:0!important}
+#sidebar .status,#sidebar .stat,#sidebar .layerline,#sidebar .gx-res{background:#0b1730!important;color:#eaf1ff!important;border-color:#2c4578!important}
+#sidebar .gx h4{color:#7fe3ee!important}
+#sidebar .gx-card{--c:#4f6ef7;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 32%,#132649),#132649)!important;border:1px solid var(--c)!important;border-inline-start-width:6px!important}
+#sidebar .gx-card.c2{--c:#10b981}#sidebar .gx-card.c3{--c:#f59e0b}#sidebar .gx-card.gx-all{--c:#a855f7}
+#sidebar .gx-card i{background:var(--c)}#sidebar .gx-card p{color:#d3def3}
+.gx-card .gx-set{margin-bottom:10px}
+#bar3d{background:linear-gradient(165deg,#0d1b36f5,#17305cf5)!important;color:#eaf1ff;width:min(280px,82vw)!important;gap:9px!important;padding:12px!important}
+#bar3d>*{flex-shrink:0;margin:0}#bar3d input:not([type=range]),#bar3d select{background:#0b1730!important;color:#fff!important;border:1px solid #3b5690!important}
+#hide3d{background:#2b4478!important;color:#fff!important}.key{display:flex;gap:10px;flex-wrap:wrap;font-size:11px}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--k);margin-inline-end:4px}
+.brand,.top-actions{background:#0f213fee!important;border-color:#31518c!important}.brand small{color:#c3d3f0!important}.top-actions button:not(.active){background:#27416f!important;color:#fff!important}
+.map-tools button.secondary{background:#132649!important;color:#fff!important;border-color:#31518c!important}
+</style><style>
+#sidebar .route-details{background:#0b1730!important;border:1px solid #3b5690!important;color:#eaf1ff!important;font-size:13px}
+#sidebar .route-details h3{color:#7fe3ee!important;font-size:14px}
+#sidebar .route-details .detail{background:#1b3059!important;border:1px solid #3b5690}
+#sidebar .route-details .detail b{color:#fff!important;font-size:15px}
+#sidebar .route-details .detail small{color:#b9cbee!important;font-size:11px}
+#sidebar .route-details p,#sidebar .route-details .hint{color:#c6d5f2!important}
+</style><style>#drawBar{display:none;position:fixed;z-index:9000;left:8px;right:8px;bottom:80px;gap:8px;align-items:center;padding:10px;border-radius:16px;background:#0d1b36;color:#fff;direction:rtl;font-size:13px;box-shadow:0 6px 20px #0006}
+#drawBar span{flex:1}#drawBar button{border:0;padding:10px 14px;background:#0e9fb4;color:#fff}#drawBar button:last-child{background:#44577f}
+.gx-need>*{width:100%;margin:0 0 8px;box-sizing:border-box}.gx-steps{font-size:12px;line-height:1.8}.gx-state{font-size:12px;text-align:center}</style></head>
+<body>
+<div id="boot"><div><div class="spinner"></div><b style="font-size:20px">GIS MATRIX</b><div style="font-size:12px;margin-top:7px;opacity:.8">اكتشف العالم من حولك…</div></div></div>
+<div id="map2d"></div><div id="map3d"></div>
+<button id="tog3d" type="button">⚙ أدوات 3D</button>
+<div id="bar3d" dir="rtl">
+<button id="hide3d" type="button">✕ إخفاء</button>
+<form id="find3d"><input id="q3d" placeholder="ابحث عن أي مكان"><button>بحث</button></form>
+<select id="go3d"><option value="">انتقال سريع</option><option value="31.183,27.181,15">مدينة أسيوط (مبانٍ)</option><option value="31.12,27.16,12.5">جبل أسيوط الغربي</option><option value="33.955,28.54,12.5">جبل سانت كاترين</option><option value="31.134,29.977,15.5">أهرامات الجيزة</option><option value="31.2357,30.0459,15.5">وسط القاهرة</option></select>
+<button id="sat3d" type="button">🛰 قمر صناعي</button>
+<label>تضاريس الأرض (للجبال) <input id="exag" type="range" min="0" max="2" step="0.5" value="0"></label>
+<button id="apx" type="button">إخفاء الارتفاعات التقريبية</button>
+<div class="key"><span style="--k:#c4c1bc">مجسم: ارتفاع مسجل</span><span style="--k:#dcccae">بيج: ارتفاع تقريبي حسب النوع</span></div>
+<small id="msg3d"></small></div>
+
+<div class="map-tools">
+ <button id="fullMap">⛶ خريطة كاملة</button>
+ <button id="fitAssiut" class="secondary">⌖ العرض العام</button>
+ <button id="wideMap" class="secondary">عرض أوسع</button>
+ <button id="showPanel" class="secondary">☰ إظهار الأدوات</button>
+</div>
+<header class="topbar">
+ <div class="brand"><div class="mark">⌖</div><div><h1>GIS MATRIX</h1><small>المنظومة الجغرافية التفاعلية والتحليل المكاني</small></div></div>
+ <div class="top-actions"><button id="view2d" class="active">2D</button><button id="view3d" class="secondary">3D</button><button id="locate" class="secondary">◎ موقعي</button></div>
+</header>
+<aside class="sidebar" id="sidebar">
+ <nav class="tabs">
+  <button class="tab active" data-tab="nav">التنقل</button><button class="tab" data-tab="gis">أدوات GIS</button><button class="tab" data-tab="layers">الطبقات</button><button class="tab" data-tab="about">عن المنصة</button>
+ </nav>
+ <main class="content">
+  <section class="section active" id="nav">
+   <h2>خطّط رحلتك</h2><p class="hint">اختر نقطة البداية والوجهة بالضغط على الخريطة، أو ابحث عن مكان بالاسم.</p>
+   <input id="search" placeholder="ابحث عن مدينة أو قرية أو مكان...">
+   <div class="row"><button id="searchBtn">بحث عن المكان</button><button id="clear" class="secondary">مسح التحديد</button></div>
+   <div class="row"><select id="mode"><option value="auto">🚗 سيارة</option><option value="pedestrian">🚶 مشي</option></select><button id="routeBtn">احسب المسار</button></div>
+   <div id="navStatus" class="status">اضغط لتحديد بداية الرحلة ثم وجهتها.</div><div id="routeInfo"></div>
+   <div class="row"><button id="animateRoute" class="secondary">▶ تحريك الرحلة</button><button id="stopAnimation" class="secondary">■ إيقاف الحركة</button></div>
+   <p class="hint">بعد حساب المسار يمكنك تشغيل حركة سيارة أو شخص على الطريق، وإخفاء لوحة الأدوات لتحديد النقاط على مساحة خريطة أكبر.</p>
+   <div class="statgrid"><div class="stat"><b>2D / 3D</b><small>عرض ثنائي وثلاثي الأبعاد</small></div><div class="stat"><b>GPS</b><small>تحديد موقعك الحالي</small></div></div>
+  </section>
+  <section class="section" id="gis">
+   <h2>أدوات نظم المعلومات الجغرافية</h2><p class="hint">أدوات مكانية مباشرة على الخريطة. النتائج محسوبة من النقاط التي تحددها وليست إحصاءات رسمية للمحافظة.</p>
+   <div class="grid">
+    <button class="tool" id="measureDistance"><b>📏 قياس المسافة</b><span>ارسم خطًا بين عدة نقاط</span></button>
+    <button class="tool" id="measureArea"><b>⬡ قياس المساحة</b><span>ارسم مضلعًا واحسب مساحته</span></button>
+    <button class="tool" id="identify"><b>ⓘ استعلام مكاني</b><span>اعرف إحداثيات أي نقطة</span></button>
+    <button class="tool" id="clearDraw"><b>⌫ مسح الرسومات</b><span>إزالة القياسات والتحديدات</span></button>
+   </div>
+   <h3>إحداثيات النقطة</h3><div class="row"><input id="coordLat" placeholder="Latitude"><input id="coordLon" placeholder="Longitude"></div><button id="goCoord" style="width:100%">انتقال إلى الإحداثيات</button>
+   <div id="gisStatus" class="status">اختر أداة ثم استخدم الخريطة. القياسات تظهر هنا.</div>
+   <h3>تحليل الخدمات الجغرافية</h3><p class="hint">استكشف الخدمات المسجلة في OpenStreetMap ضمن حدود الخريطة الحالية.</p>
+   <select id="serviceType"><option value="all">كل الخدمات</option><option value="hospital">مستشفيات</option><option value="school">مدارس</option><option value="pharmacy">صيدليات</option><option value="police">شرطة</option><option value="fire_station">إطفاء</option><option value="fuel">وقود</option><option value="atm">صراف آلي</option></select>
+   <div class="row"><button id="loadServices">تحميل الخدمات</button><button id="clearServices" class="secondary">مسح الخدمات</button></div><div id="serviceStatus" class="status">لم يتم تحميل الخدمات بعد.</div><div id="serviceResults"></div>
+   <div class="row"><button id="nearestService" class="secondary">أقرب خدمة</button><button id="coverageService" class="secondary">نطاق 1 كم</button></div>
+  </section>
+  <section class="section" id="layers">
+   <h2>مصادر وطبقات الخريطة</h2><p class="hint">يمكن تغيير الخلفية وإظهار بيانات الطرق المفتوحة المتاحة.</p>
+   <div class="layerline"><input type="radio" name="base" value="osm" checked> خريطة الشوارع OpenStreetMap</div>
+   <div class="layerline"><input type="radio" name="base" value="sat"> صور الأقمار الصناعية Esri</div>
+   <div class="layerline"><input type="radio" name="base" value="carto"> خريطة فاتحة CARTO</div>
+   <div class="layerline"><input type="checkbox" id="roads"> طبقة الطرق من OpenStreetMap</div>
+   <div class="layerline"><input type="checkbox" id="boundaries"> حدود إدارية مفتوحة (عند توفرها)</div>
+   <div id="layerStatus" class="status">الطبقات تعتمد على اتصال الإنترنت ومصادر البيانات الخارجية.</div>
+  </section>
+  <section class="section" id="about">
+   <h2>GIS MATRIX</h2>
+   <p class="hint">منصة جغرافية تفاعلية لاستكشاف أي مكان ودعم أعمال الخرائط والتحليل المكاني.</p>
+   <h3>نطاق العمل</h3><p class="hint">أي منطقة: المدن والمراكز والقرى والطرق والمناطق العمرانية. مستوى التفاصيل يتوقف على توافر البيانات المفتوحة أو ملفات GIS الرسمية التي تتم إضافتها للمشروع.</p>
+   <h3>مكونات المنصة</h3><p class="hint">خرائط 2D و3D بمبانٍ ثلاثية الأبعاد حيث تتوفر بياناتها، ملاحة للمركبات والمشاة، تحديد GPS عند فتح المنصة عبر HTTPS، قياس المسافات والمساحات، واستعلام الإحداثيات.</p>
+   <div class="status">تنبيه بيانات: لا تتضمن هذه النسخة تلقائيًا قاعدة بيانات رسمية مكتملة لحدود القرى أو جميع الطرق. لا تُعرض بيانات غير متحققة على أنها رسمية.</div>
+  </section>
+ </main>
+</aside>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@3.2.1/dist/pmtiles.js"></script>
+<script src="https://unpkg.com/@turf/turf@7.2.0/turf.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id), boot=$('boot');
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.section').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')});
+const center=[26.8,30.8];
+const assiutBounds=L.latLngBounds([22,24.7],[31.7,36.9]);
+const map=L.map('map2d',{zoomControl:false}).setView(center,6);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+const carto=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© CARTO'});
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'});
+let base=osm;osm.addTo(map);
+let roadLayer=null,boundaryLayer=null,start=null,end=null,markers=[],routeLine=null,movingMarker=null,animationTimer=null,drawLayer=L.layerGroup().addTo(map),tool=null,drawPoints=[],drawLine=null,drawPoly=null;
+const status=t=>$('navStatus').textContent=t, gisStatus=t=>$('gisStatus').textContent=t;
+$('fullMap').onclick=()=>{$('sidebar').classList.add('collapsed');$('showPanel').style.display='block';setTimeout(()=>map.invalidateSize(),180);if(map3d)map3d.resize()};
+$('showPanel').onclick=()=>{$('sidebar').classList.remove('collapsed');$('showPanel').style.display='none';setTimeout(()=>map.invalidateSize(),180);if(map3d)map3d.resize()};
+$('fitAssiut').onclick=()=>{if($('map3d').style.display!=='none'&&map3d){map3d.flyTo({center:[30.8,26.8],zoom:5.5,pitch:48,bearing:-8});}else map.fitBounds(assiutBounds,{padding:[35,35]})};
+$('wideMap').onclick=()=>{if($('map3d').style.display!=='none'&&map3d){map3d.flyTo({center:[30.8,26.8],zoom:4.5,pitch:35,bearing:0})}else map.flyTo(center,5)};
+
+setTimeout(()=>{boot.style.display='none';map.invalidateSize()},1100);
+window.addEventListener('resize',()=>map.invalidateSize());
+document.querySelectorAll('input[name=base]').forEach(r=>r.onchange=()=>{map.removeLayer(base);base=r.value==='sat'?sat:r.value==='carto'?carto:osm;base.addTo(map)});
+function clearRoute(){stopMotion();markers.forEach(m=>map.removeLayer(m));markers=[];if(routeLine)map.removeLayer(routeLine);routeLine=null;start=end=null;$('routeInfo').innerHTML=''}
+$('clear').onclick=()=>{clearRoute();status('تم مسح نقاط الرحلة. حدد البداية ثم الوجهة.')};
+map.on('click',e=>{
+ if(tool){handleTool(e.latlng);return}
+ if(!start){start=e.latlng;let m=L.marker(start,{icon:L.divIcon({className:'vehicle-marker',html:'<div class="route-pin"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map).bindPopup('نقطة البداية');markers.push(m);status('تم تحديد البداية. اختر الوجهة.')}
+ else if(!end){end=e.latlng;let m=L.marker(end,{icon:L.divIcon({className:'vehicle-marker',html:'<div class="route-pin end"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map).bindPopup('الوجهة');markers.push(m);status('تم تحديد الوجهة. اضغط احسب المسار.')}
+ else{clearRoute();start=e.latlng;let m=L.marker(start,{icon:L.divIcon({className:'vehicle-marker',html:'<div class="route-pin"></div>',iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map).bindPopup('نقطة البداية');markers.push(m);status('تم تحديد بداية جديدة. اختر الوجهة.')}
+});
+$('routeBtn').onclick=async()=>{
+ if(!start||!end){status('حدد نقطتي البداية والوجهة على الخريطة أولاً.');return}
+ status('جارٍ حساب المسار...');try{
+ const costing=$('mode').value,payload={locations:[{lat:start.lat,lon:start.lng},{lat:end.lat,lon:end.lng}],costing,units:'kilometers'};
+ const res=await fetch('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(payload)));
+ if(!res.ok)throw Error();const d=await res.json();if(d.error||!d.trip)throw Error();
+ const shape=d.trip.legs[0].shape;const coords=decode(shape);routeLine=L.polyline(coords,{color:'#0b91b5',weight:7,opacity:.95,className:'route-motion'}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[35,35]});
+ status('تم حساب '+(costing==='auto'?'مسار السيارة':'مسار المشي')+' بنجاح.');
+ const summary=d.trip.summary,leg=d.trip.legs[0],maneuvers=(leg.maneuvers||[]).slice(0,5);
+ const steps=maneuvers.map((m,i)=>'<div>• '+arStep(m)+(m.length?' — '+m.length.toFixed(2)+' كم':'')+'</div>').join('');
+ $('routeInfo').innerHTML='<div class="route-details"><h3>ملخص الرحلة</h3><div class="detail-grid">'+
+ '<div class="detail"><b>'+summary.length.toFixed(2)+' كم</b><small>طول المسار</small></div>'+
+ '<div class="detail"><b>'+Math.max(1,Math.round(summary.time/60))+' دقيقة</b><small>زمن تقديري</small></div>'+
+ '<div class="detail"><b>'+coords.length+'</b><small>نقاط شكل المسار</small></div>'+
+ '<div class="detail"><b>'+(costing==='auto'?'سيارة':'مشي')+'</b><small>وسيلة التنقل</small></div></div>'+
+ (steps?'<h3>تعليمات الطريق</h3>'+steps:'')+
+ '<p class="hint">الزمن تقديري من خدمة التوجيه وقد يختلف عن الواقع حسب المرور والظروف.</p></div><div id="roadDetails"></div>';
+ const mid=coords[Math.floor(coords.length/2)];loadRoadDetails({lat:mid[0],lng:mid[1]});
+ }catch(e){status('تعذر حساب المسار من خدمة التوجيه الآن.');$('routeInfo').innerHTML='<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin='+start.lat+','+start.lng+'&destination='+end.lat+','+end.lng+'&travelmode='+($('mode').value==='auto'?'driving':'walking')+'">افتح الاتجاهات في Google Maps</a>'}
+};
+function stopMotion(){if(animationTimer){cancelAnimationFrame(animationTimer);animationTimer=null}if(movingMarker){map.removeLayer(movingMarker);movingMarker=null}}
+function playMotion(){
+ if(!routeLine){status('احسب المسار أولاً لتشغيل الحركة.');return}
+ stopMotion();
+ const coords=routeLine.getLatLngs();if(coords.length<2)return;
+ const isWalk=$('mode').value==='pedestrian';
+ const carSvg='<svg viewBox="0 0 64 64" width="31" height="31" aria-hidden="true"><defs><linearGradient id="carPaint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35c6d1"/><stop offset="1" stop-color="#087fba"/></linearGradient></defs><path d="M17 13 Q19 7 25 7 H39 Q45 7 47 13 L53 24 Q57 28 57 35 V48 Q57 53 52 53 H12 Q7 53 7 48 V35 Q7 28 11 24 Z" fill="url(#carPaint)" stroke="#075477" stroke-width="2.5"/><path d="M20 14 Q22 11 26 11 H38 Q42 11 44 14 L48 25 H16 Z" fill="#d9f5fa" stroke="#fff" stroke-width="2"/><path d="M15 30 H49 V44 H15 Z" fill="#0c5378" opacity=".85"/><path d="M13 18 L8 20 M51 18 L56 20 M13 45 L8 47 M51 45 L56 47" stroke="#17364a" stroke-width="5" stroke-linecap="round"/><path d="M13 28 H51" stroke="#fff" stroke-width="2" opacity=".7"/><circle cx="17" cy="49" r="3" fill="#f7d66b"/><circle cx="47" cy="49" r="3" fill="#f7d66b"/></svg>';
+ const html=isWalk?'<div class="vehicle-shell walk">🚶</div>':'<div class="vehicle-shell car">'+carSvg+'</div>';
+ const icon=L.divIcon({className:'vehicle-marker',html,iconSize:[40,40],iconAnchor:[20,20]});
+ movingMarker=L.marker(coords[0],{icon,zIndexOffset:1200,interactive:false}).addTo(map);
+ // Move by segment length so speed remains visually consistent on unequal route segments.
+ const lengths=[];let total=0;
+ for(let i=0;i<coords.length-1;i++){const d=map.distance(coords[i],coords[i+1]);lengths.push(d);total+=d}
+ const duration=isWalk?Math.min(25000,Math.max(8000,total/6*1000)):Math.min(18000,Math.max(6000,total/30*1000));
+ let startTime=null;
+ const step=now=>{
+  if(!movingMarker)return;
+  if(startTime===null)startTime=now;
+  const travelled=Math.min(total,((now-startTime)%duration)/duration*total);
+  let left=travelled,idx=0;
+  while(idx<lengths.length-1&&left>lengths[idx]){left-=lengths[idx];idx++}
+  const f=lengths[idx]?Math.min(1,left/lengths[idx]):0,a=coords[idx],b=coords[idx+1];
+  const lat=a.lat+(b.lat-a.lat)*f,lng=a.lng+(b.lng-a.lng)*f;
+  const bearing=Math.atan2(b.lng-a.lng,b.lat-a.lat)*180/Math.PI;
+  movingMarker.setLatLng([lat,lng]);
+  const el=movingMarker.getElement();if(el){const shell=el.querySelector('.vehicle-shell');if(shell&&!isWalk)shell.style.transform='rotate('+bearing+'deg)'}
+  animationTimer=requestAnimationFrame(step);
+ };
+ animationTimer=requestAnimationFrame(step);
+ status(isWalk?'بدأت حركة مشاة سلسة على المسار.':'بدأت حركة مركبة سلسة على المسار.');
+}
+$('animateRoute').onclick=playMotion;$('stopAnimation').onclick=()=>{stopMotion();status('تم إيقاف الحركة.')};
+async function loadRoadDetails(mid){
+ const box=$('roadDetails');if(!box)return;
+ box.innerHTML='<div class="route-details"><h3>خصائص الطريق</h3>جارٍ جلب بيانات الطريق القريب من OpenStreetMap...</div>';
+ try{
+  const q='[out:json][timeout:18];way(around:90,'+mid.lat+','+mid.lng+')["highway"];out tags geom;';
+  const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));
+  if(!r.ok)throw Error('service');
+  const data=await r.json();
+  const ways=(data.elements||[]).filter(x=>x.tags&&x.tags.highway);
+  if(!ways.length)throw Error('empty');
+  // Pick a road with a name first, then the most informative nearby feature.
+  ways.sort((a,b)=>((b.tags.name?2:0)+(b.tags.surface?1:0)+(b.tags.lanes?1:0))-((a.tags.name?2:0)+(a.tags.surface?1:0)+(a.tags.lanes?1:0)));
+  const t=ways[0].tags, val=(k,labels={})=>labels[t[k]]||t[k]||'غير مسجل في المصدر';
+  const kind=val('highway',{motorway:'طريق سريع',trunk:'طريق رئيسي',primary:'رئيسي',secondary:'ثانوي',tertiary:'محلي رئيسي',residential:'سكني',service:'خدمي',unclassified:'غير مصنف',track:'مسار ترابي'});
+  const surface=val('surface',{asphalt:'أسفلت',paved:'مرصوف',concrete:'خرسانة',gravel:'حصى',unpaved:'غير مرصوف',dirt:'ترابي',ground:'أرضي'});
+  const access=val('access',{yes:'مسموح',no:'ممنوع',private:'خاص',destination:'للوصول للوجهة فقط'});
+  const direction=t.oneway?val('oneway',{'yes':'اتجاه واحد','-1':'اتجاه واحد عكسي','no':'اتجاهان'}):'غير محدد';
+  box.innerHTML='<div class="route-details"><h3>خصائص الطريق القريب من المسار</h3><div style="margin-bottom:6px"><b>'+(t.name||'طريق بدون اسم مسجل')+'</b></div><div class="detail-grid">'+
+   '<div class="detail"><b>'+kind+'</b><small>تصنيف الطريق</small></div>'+
+   '<div class="detail"><b>'+surface+'</b><small>نوع الرصف</small></div>'+
+   '<div class="detail"><b>'+val('lanes')+'</b><small>عدد الحارات</small></div>'+
+   '<div class="detail"><b>'+val('maxspeed')+'</b><small>السرعة القصوى المسجلة</small></div>'+
+   '<div class="detail"><b>'+direction+'</b><small>اتجاه الحركة المسجل</small></div>'+
+   '<div class="detail"><b>'+val('lit',{yes:'مضاء',no:'غير مضاء'})+'</b><small>الإنارة</small></div>'+
+   '<div class="detail"><b>'+val('sidewalk',{both:'جانبان',left:'يسار',right:'يمين',no:'لا يوجد'})+'</b><small>الأرصفة</small></div>'+
+   '<div class="detail"><b>'+access+'</b><small>إتاحة المرور</small></div></div>'+
+   '<p class="hint">المصدر: OpenStreetMap. هذه خصائص أقرب طريق لنقطة على المسار، وليست تقييمًا ميدانيًا لحالة الرصف أو الازدحام. «غير مسجل» تعني أن الوسم غير متاح.</p></div>';
+ }catch(e){box.innerHTML='<div class="route-details"><h3>خصائص الطريق</h3>لم تتوفر بيانات طريق تفصيلية من المصدر المفتوح الآن. لا يمكن تأكيد حالة الرصف أو الازدحام دون بيانات ميدانية.</div>'}
+}
+function decode(s){let i=0,lat=0,lng=0,a=[];while(i<s.length){let b,sh=0,r=0;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);lat+=(r&1)?~(r>>1):(r>>1);sh=0;r=0;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);lng+=(r&1)?~(r>>1):(r>>1);a.push([lat/1e6,lng/1e6])}return a}
+$('locate').onclick=()=>{
+ if(!navigator.geolocation){status('المتصفح لا يدعم GPS. افتح المنصة من Chrome على رابط HTTPS.');return}
+ status('جارٍ محاولة تحديد موقعك...');
+ navigator.geolocation.getCurrentPosition(p=>{
+  let ll=[p.coords.latitude,p.coords.longitude];map.flyTo(ll,16);
+  L.circleMarker(ll,{radius:7,color:'#fff',weight:3,fillColor:'#087fba',fillOpacity:1}).addTo(map).bindPopup('موقعك الحالي').openPopup();
+  status('تم تحديد موقعك بدقة تقريبية '+Math.round(p.coords.accuracy)+' متر.');
+ },err=>{
+  const msg=err.code===1?'تعذر الوصول للموقع. راجع إذن الموقع في إعدادات المتصفح ثم حاول مجددًا.':err.code===2?'لم يتم تحديد موقعك. شغّل GPS والإنترنت وحاول مرة أخرى.':'تأخر تحديد الموقع. حاول مرة أخرى بعد تشغيل GPS.';
+  status(msg);
+ },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+};
+$('searchBtn').onclick=async()=>{let q=$('search').value.trim();if(!q)return;status('جارٍ البحث...');try{let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q);let r=await fetch(url);let a=await r.json();if(!a.length)throw Error();map.flyTo([+a[0].lat,+a[0].lon],14);status('تم العثور على: '+a[0].display_name)}catch(e){status('لم يتم العثور على المكان. جرّب كتابة الاسم بشكل أوضح.')}};
+$('view2d').onclick=()=>{if($('map3d').style.display!=='none'){$('map3d').style.display='none';$('map2d').style.display='block';$('view3d').className='secondary';$('view2d').className='active';map.invalidateSize()}};
+let map3d=null,satOn=false,approxOn=true,exag=0,rtlSet=false;
+const say3d=t=>{$('layerStatus').textContent=t;$('msg3d').textContent=t};
+const DEM={type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15,attribution:'Terrain: Mapzen / AWS'};
+const SAT={type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:18,attribution:'Imagery © Esri'};
+function arabicRTL(){if(rtlSet)return;rtlSet=true;
+ /* لا ننتظر الإضافة حتى لا يتوقف إنشاء الخريطة */
+ try{Promise.resolve(maplibregl.setRTLTextPlugin('https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js',false)).catch(()=>say3d('تعذر تحميل دعم الكتابة العربية. تحقق من الإنترنت.'))}catch(e){console.warn(e)}}
+function applyTerrain(){if(!map3d?.getSource('dem'))return;map3d.setTerrain(exag>0?{source:'dem',exaggeration:exag}:null);
+ if(map3d.getLayer('shade'))map3d.setLayoutProperty('shade','visibility',exag>0?'visible':'none')}
+/* ارتفاع تقريبي حسب نوع المبنى (subtype) إن كان مسجلًا */
+const typeH=['match',['coalesce',['get','subtype'],''],'residential',12,'commercial',10,'education',11,'medical',15,'civic',12,'religious',11,'industrial',7,'agricultural',4,'outbuilding',3,'service',4,9];
+function setup3D(){
+ const layers=map3d.getStyle().layers;
+ layers.forEach(l=>{
+  if(l.type==='fill-extrusion')map3d.removeLayer(l.id);
+  else if(l.type==='symbol'&&JSON.stringify(l.layout?.['text-field']||'').includes('name'))map3d.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ar'],['get','name']]);
+  else return;
+  if(l.type==='symbol'&&map3d.getLayer(l.id)){
+   const line=(l.layout||{})['symbol-placement']==='line';
+   map3d.setLayoutProperty(l.id,'text-size',['interpolate',['linear'],['zoom'],11,/place|city|town|state|country/.test(l.id)?13:10,17,/place|city|town|state|country/.test(l.id)?16:12.5]);
+   map3d.setLayoutProperty(l.id,'text-pitch-alignment','viewport');
+   map3d.setLayoutProperty(l.id,'text-rotation-alignment','viewport');
+   map3d.setLayoutProperty(l.id,'text-rotate',0);
+   if(line){map3d.setLayoutProperty(l.id,'symbol-placement','point');map3d.setLayoutProperty(l.id,'text-anchor','center')}
+   map3d.setPaintProperty(l.id,'text-color','#3c4043');
+   map3d.setPaintProperty(l.id,'text-halo-color','#ffffff');
+   map3d.setPaintProperty(l.id,'text-halo-width',1.2);
+   map3d.setLayoutProperty(l.id,'text-font',['Noto Sans Regular']);
+   map3d.setLayoutProperty(l.id,'text-padding',8);
+  }
+ });
+ const top=map3d.getStyle().layers.find(l=>l.type==='symbol')?.id;
+ map3d.addSource('dem',DEM);map3d.addSource('dem-shade',{...DEM});map3d.addSource('sat',SAT);
+ map3d.addLayer({id:'sat',type:'raster',source:'sat',layout:{visibility:satOn?'visible':'none'}},top);
+ map3d.addLayer({id:'shade',type:'hillshade',source:'dem-shade',paint:{'hillshade-exaggeration':.35}},top);
+ if(map3d.getSource('openmaptiles'))map3d.addLayer({id:'b3d',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:13,paint:{'fill-extrusion-color':'#dcccae','fill-extrusion-height':approxOn?9:0,'fill-extrusion-opacity':.95}},top);
+ applyTerrain();
+ addOverture(top);
+ addUser3D();
+ say3d('اسحب بزر الفأرة الأيمن أو بإصبعين للإمالة والدوران. المباني تظهر عند التقريب.');
+}
+let userData=null;
+function addUser3D(){if(!userData||!map3d||!map3d.getLayer('shade'))return;
+ if(map3d.getSource('user'))return map3d.getSource('user').setData(userData);
+ map3d.addSource('user',{type:'geojson',data:userData});
+ map3d.addLayer({id:'user3d',type:'fill-extrusion',source:'user',filter:['>',['to-number',['get','height'],0],0],paint:{'fill-extrusion-color':'#e8833a','fill-extrusion-height':['to-number',['get','height'],0]}})}
+/* مبانٍ إضافية من Overture Maps: تشمل OpenStreetMap وبصمات مستخرجة من صور الأقمار */
+async function addOverture(top){
+ if(typeof pmtiles==='undefined')return;
+ if(!window.pmAdded){maplibregl.addProtocol('pmtiles',new pmtiles.Protocol().tile);window.pmAdded=true}
+ let rel='2026-11-18.0';
+ try{const j=await (await fetch('https://stac.overturemaps.org/catalog.json',{signal:AbortSignal.timeout(6000)})).json();if(j.latest)rel=j.latest}catch(e){console.warn(e)}
+ if(map3d.getSource('ov'))return;
+ map3d.addSource('ov',{type:'vector',url:'pmtiles://https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/'+rel+'/buildings.pmtiles',attribution:'© OpenStreetMap, Overture Maps Foundation'});
+ const h=['case',['has','height'],['to-number',['get','height'],0],['*',['to-number',['get','num_floors'],0],3]];
+ const known=['any',['has','height'],['has','num_floors']];
+ map3d.addLayer({id:'ov-flat',type:'fill-extrusion',source:'ov','source-layer':'building',minzoom:13,filter:['!',known],paint:{'fill-extrusion-color':'#dcccae','fill-extrusion-height':approxOn?typeH:0,'fill-extrusion-opacity':.95}},top);
+ map3d.addLayer({id:'ov3d',type:'fill-extrusion',filter:known,source:'ov','source-layer':'building',minzoom:13,paint:{'fill-extrusion-height':h,
+  'fill-extrusion-color':['interpolate',['linear'],h,0,'#e4e2de',40,'#d6d3ce',150,'#c4c1bc'],'fill-extrusion-opacity':.94,'fill-extrusion-vertical-gradient':true}},top);
+ map3d.addLayer({id:'ov-names',type:'symbol',source:'ov','source-layer':'building',minzoom:15.5,filter:['has','@name'],
+  layout:{'text-field':['get','@name'],'text-font':['Noto Sans Regular'],'text-size':11,'text-max-width':8,'text-padding':10},paint:{'text-color':'#5f6368','text-halo-color':'#fff','text-halo-width':1.2}});
+ const done=e=>{if(e.sourceId==='ov'&&e.tile){if(map3d.getLayer('b3d'))map3d.removeLayer('b3d');map3d.off('sourcedata',done)}};
+ map3d.on('sourcedata',done);
+}
+function create3D(){
+ arabicRTL();
+ const c=map.getZoom()<10?(map.getCenter().lng<25?{lat:32.8872,lng:13.1875}:{lat:30.0459,lng:31.2357}):map.getCenter();
+ map3d=new maplibregl.Map({container:'map3d',style:'https://tiles.openfreemap.org/styles/liberty',center:[c.lng,c.lat],zoom:map.getZoom()<10?15:map.getZoom()-1,pitch:50,bearing:0,maxPitch:80,antialias:true});
+ map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-left');
+ let ready=false,fell=false;
+ map3d.on('style.load',()=>{ready=true;try{setup3D()}catch(e){say3d('تعذر إنشاء بعض طبقات 3D: '+e.message)}});
+ map3d.on('error',e=>{console.warn(e.error||e);if(!ready&&!fell){fell=true;satOn=true;say3d('تعذر تحميل خريطة المباني؛ يتم عرض القمر الصناعي والتضاريس.');map3d.setStyle({version:8,sources:{},layers:[]})}});
+ map3d.on('click',e=>{if(tool)handleTool(L.latLng(e.lngLat.lat,e.lngLat.lng))});
+}
+function show3D(on){
+ $('map3d').style.display=on?'block':'none';$('map2d').style.display=on?'none':'block';$('tog3d').style.display=on?'block':'none';if(!on)$('bar3d').style.display='none';
+ $('view3d').className=on?'active':'secondary';$('view2d').className=on?'secondary':'active';
+}
+$('view2d').onclick=()=>{if($('map3d').style.display!=='block')return;const c=map3d?.getCenter();show3D(false);setTimeout(()=>{map.invalidateSize();if(c)map.setView([c.lat,c.lng],Math.round(map3d.getZoom()+1))},120)};
+$('view3d').onclick=()=>{
+ if(typeof maplibregl==='undefined'){$('layerStatus').textContent='لم يتم تحميل مكتبة 3D. تحقق من الإنترنت.';return}
+ if($('map3d').style.display==='block')return;
+ show3D(true);
+ try{if(!map3d){say3d('جارٍ تجهيز المشهد ثلاثي الأبعاد...');create3D()}else{map3d.resize();const c=map.getCenter();map3d.jumpTo({center:[c.lng,c.lat],zoom:Math.max(map.getZoom()-1,3)})}}
+ catch(e){map3d=null;show3D(false);$('layerStatus').textContent='المتصفح لا يدعم 3D (WebGL): '+e.message}
+};
+$('tog3d').onclick=()=>{$('bar3d').style.display=$('bar3d').style.display==='flex'?'none':'flex'};
+$('hide3d').onclick=()=>{$('bar3d').style.display='none'};
+$('apx').onclick=()=>{approxOn=!approxOn;['b3d','ov-flat'].forEach(id=>{if(map3d?.getLayer(id))map3d.setPaintProperty(id,'fill-extrusion-height',approxOn?(id==='ov-flat'?typeH:9):0)});$('apx').textContent=approxOn?'إخفاء الارتفاعات التقريبية':'إظهار الارتفاعات التقريبية'};
+$('sat3d').onclick=()=>{satOn=!satOn;if(map3d?.getLayer('sat'))map3d.setLayoutProperty('sat','visibility',satOn?'visible':'none');$('sat3d').textContent=satOn?'🗺 خريطة':'🛰 قمر صناعي'};
+$('exag').oninput=e=>{exag=+e.target.value;applyTerrain()};
+$('go3d').onchange=e=>{if(!map3d||!e.target.value)return;const [lng,lat,z]=e.target.value.split(',').map(Number);map3d.flyTo({center:[lng,lat],zoom:z,pitch:55,duration:2500})};
+$('find3d').onsubmit=async e=>{e.preventDefault();const q=$('q3d').value.trim();if(!q||!map3d)return;say3d('جارٍ البحث...');
+ try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ar&q='+encodeURIComponent(q))).json();
+  if(!r.length)return say3d('لم يتم العثور على المكان.');
+  map3d.flyTo({center:[+r[0].lon,+r[0].lat],zoom:15,pitch:50});say3d(r[0].display_name)}catch(err){say3d('تعذر البحث الآن.')}};
+function setTool(t){tool=t;drawPoints=[];gisStatus(t==='distance'?'اضغط عدة نقاط على الخريطة، ثم اضغط إنهاء القياس.':t==='area'?'حدد ثلاث نقاط أو أكثر لرسم مضلع، ثم اضغط إنهاء القياس.':'اضغط على أي نقطة لمعرفة إحداثياتها.');}
+$('measureDistance').onclick=()=>setTool('distance');$('measureArea').onclick=()=>setTool('area');$('identify').onclick=()=>setTool('identify');
+function handleTool(ll){
+ if(tool==='identify'){$('coordLat').value=ll.lat.toFixed(6);$('coordLon').value=ll.lng.toFixed(6);gisStatus('خط العرض: '+ll.lat.toFixed(6)+' | خط الطول: '+ll.lng.toFixed(6));tool=null;return}
+ drawPoints.push(ll);L.circleMarker(ll,{radius:5,color:'#fff',weight:2,fillColor:'#ed8b2c',fillOpacity:1}).addTo(drawLayer);
+ if(tool==='distance'&&drawPoints.length>1){if(drawLine)drawLayer.removeLayer(drawLine);drawLine=L.polyline(drawPoints,{color:'#e58a27',weight:4}).addTo(drawLayer)}
+ if(tool==='area'&&drawPoints.length>2){if(drawPoly)drawLayer.removeLayer(drawPoly);drawPoly=L.polygon(drawPoints,{color:'#e58a27',fillOpacity:.18}).addTo(drawLayer)}
+ gisStatus('تم تحديد '+drawPoints.length+' نقطة. بعد الانتهاء اضغط زر إنهاء القياس.');
+}
+const finish=document.createElement('button');finish.textContent='إنهاء القياس';finish.style.width='100%';finish.style.marginTop='7px';$('gis').appendChild(finish);
+finish.onclick=()=>{
+ if(tool==='distance'&&drawPoints.length>1){let m=0;for(let i=1;i<drawPoints.length;i++)m+=map.distance(drawPoints[i-1],drawPoints[i]);gisStatus('إجمالي المسافة: '+(m>=1000?(m/1000).toFixed(3)+' كم':m.toFixed(1)+' متر'))}
+ else if(tool==='area'&&drawPoints.length>2){let a=L.GeometryUtil?L.GeometryUtil.geodesicArea(drawPoints):sphericalArea(drawPoints);gisStatus('المساحة التقريبية: '+(a/10000).toFixed(4)+' هكتار | '+a.toFixed(1)+' م²')}
+ else gisStatus('عدد النقاط غير كافٍ لإتمام القياس.');
+ tool=null;
+};
+function sphericalArea(p){let r=6378137,s=0;for(let i=0,j=p.length-1;i<p.length;j=i++){let a=p[i],b=p[j];s+=(b.lng-a.lng)*Math.PI/180*(2+Math.sin(a.lat*Math.PI/180)+Math.sin(b.lat*Math.PI/180))}return Math.abs(s*r*r/2)}
+$('clearDraw').onclick=()=>{drawLayer.clearLayers();drawPoints=[];drawLine=drawPoly=null;tool=null;gisStatus('تم مسح الرسومات.')};
+$('goCoord').onclick=()=>{let lat=Number($('coordLat').value),lon=Number($('coordLon').value);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){gisStatus('أدخل إحداثيات صحيحة.');return}map.flyTo([lat,lon],15);L.marker([lat,lon]).addTo(map).bindPopup('الموقع المحدد').openPopup();gisStatus('تم الانتقال إلى الإحداثيات.')};
+let servicesLayer=null,coverageLayer=null,serviceFeatures=[];const serviceTypes={hospital:['amenity','hospital','مستشفى'],school:['amenity','school','مدرسة'],pharmacy:['amenity','pharmacy','صيدلية'],police:['amenity','police','شرطة'],fire_station:['amenity','fire_station','إطفاء'],fuel:['amenity','fuel','محطة وقود'],atm:['amenity','atm','صراف آلي']};
+$('loadServices').onclick=async()=>{let b=map.getBounds(),box='('+b.getSouth()+','+b.getWest()+','+b.getNorth()+','+b.getEast()+')',choice=$('serviceType').value,keys=choice==='all'?Object.keys(serviceTypes):[choice],parts=[];keys.forEach(k=>{let [tag,v]=serviceTypes[k];parts.push('node['+tag+'="'+v+'"]'+box+';way['+tag+'="'+v+'"]'+box+';')});$('serviceStatus').textContent='جارٍ تحميل الخدمات...';try{let d=await overpass('[out:json][timeout:25];('+parts.join('')+');out center;');serviceFeatures=(d.elements||[]).map(el=>{let t=el.tags||{},pt=el.center||el,k=keys.find(k=>t[serviceTypes[k][0]]===serviceTypes[k][1]);return {lat:pt.lat,lon:pt.lon,name:t['name:ar']||t.name||'خدمة بدون اسم',kind:serviceTypes[k]?.[2]||'خدمة'}}).filter(f=>Number.isFinite(f.lat)&&Number.isFinite(f.lon));if(servicesLayer)map.removeLayer(servicesLayer);servicesLayer=L.layerGroup();serviceFeatures.forEach(f=>L.circleMarker([f.lat,f.lon],{radius:7,color:'#fff',weight:2,fillColor:'#08a6b5',fillOpacity:1}).bindPopup('<b>'+f.name+'</b><br>'+f.kind).addTo(servicesLayer));servicesLayer.addTo(map);$('serviceStatus').textContent='تم العثور على '+serviceFeatures.length+' خدمة ضمن النطاق الحالي. المصدر: OpenStreetMap.';$('serviceResults').innerHTML=serviceFeatures.slice(0,25).map((f,i)=>'<div class="layerline"><b>'+(i+1)+'. '+f.name+'</b> — '+f.kind+'</div>').join('')||'لا توجد خدمات مسجلة في النطاق المحدد.'}catch(e){$('serviceStatus').textContent='تعذر تحميل الخدمات حاليًا. جرّب مرة أخرى أو قلّل نطاق الخريطة.';console.warn(e)}};
+$('clearServices').onclick=()=>{if(servicesLayer)map.removeLayer(servicesLayer);if(coverageLayer)map.removeLayer(coverageLayer);servicesLayer=coverageLayer=null;serviceFeatures=[];$('serviceResults').innerHTML='';$('serviceStatus').textContent='تم مسح طبقة الخدمات.'};
+$('nearestService').onclick=()=>{if(!serviceFeatures.length){$('serviceStatus').textContent='حمّل الخدمات أولًا.';return}let c=map.getCenter(),best=serviceFeatures.reduce((a,f)=>!a||map.distance(c,[f.lat,f.lon])<map.distance(c,[a.lat,a.lon])?f:a,null),dist=map.distance(c,[best.lat,best.lon]);map.flyTo([best.lat,best.lon],16);$('serviceStatus').textContent='أقرب خدمة: '+best.name+' — '+(dist/1000).toFixed(2)+' كم.'};
+$('coverageService').onclick=()=>{if(!serviceFeatures.length){$('serviceStatus').textContent='حمّل الخدمات أولًا.';return}if(coverageLayer)map.removeLayer(coverageLayer);coverageLayer=L.layerGroup();serviceFeatures.forEach(f=>L.circle([f.lat,f.lon],{radius:1000,color:'#315bdc',weight:1,fillColor:'#315bdc',fillOpacity:.07}).addTo(coverageLayer));coverageLayer.addTo(map);$('serviceStatus').textContent='تم رسم نطاق مسافة افتراضي 1 كم حول كل خدمة، وليس تحليل زمن وصول.'};
+$('roads').onchange=async e=>{
+ if(!e.target.checked){if(roadLayer)map.removeLayer(roadLayer);return}
+ $('layerStatus').textContent='جارٍ تحميل الطرق المفتوحة ضمن نطاق العرض...';
+ try{
+  let b=map.getBounds(),bbox=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',');
+  let query='[out:json][timeout:20];(way["highway"]('+b.getSouth()+','+b.getWest()+','+b.getNorth()+','+b.getEast()+'););out geom;';
+  let response=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
+  if(!response.ok)throw Error();let data=await response.json(),features=[];
+  data.elements.forEach(w=>{if(w.geometry&&w.geometry.length>1)features.push({type:'Feature',properties:{highway:w.tags?.highway||'road',name:w.tags?.name||'طريق'},geometry:{type:'LineString',coordinates:w.geometry.map(p=>[p.lon,p.lat])}})});
+  if(roadLayer)map.removeLayer(roadLayer);
+  roadLayer=L.geoJSON({type:'FeatureCollection',features},{style:{color:'#df8a26',weight:2.5},onEachFeature:(f,l)=>l.bindPopup(f.properties.name+'<br>'+f.properties.highway)}).addTo(map);
+  $('layerStatus').textContent='تم تحميل '+features.length+' مقطع طريق من OpenStreetMap. تحرك إلى نطاق آخر ثم أعد تفعيل الطبقة لتحديثها.';
+ }catch(e){e.target.checked=false;$('layerStatus').textContent='تعذر تحميل طبقة الطرق الآن؛ قد تكون خدمة البيانات مزدحمة أو غير متاحة.'}
+};
+$('boundaries').onchange=e=>{$('layerStatus').textContent=e.target.checked?'لا توجد في هذه النسخة طبقة حدود إدارية موثقة جاهزة. أضف ملف الحدود الإدارية بصيغة GeoJSON أو Shapefile بعد تحويله.':'تم إخفاء طبقة الحدود.'};
+/* ===== أدوات GIS الذكية ===== */
+function toUTM(lat,lon){const a=6378137,f=1/298.257223563,e2=f*(2-f),ep=e2/(1-e2),k=.9996,d=Math.PI/180,z=Math.floor((lon+180)/6)+1,
+ p=lat*d,N=a/Math.sqrt(1-e2*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(lon-(z*6-183))*d,
+ M=a*((1-e2/4-3*e2**2/64-5*e2**3/256)*p-(3*e2/8+3*e2**2/32+45*e2**3/1024)*Math.sin(2*p)+(15*e2**2/256+45*e2**3/1024)*Math.sin(4*p)-(35*e2**3/3072)*Math.sin(6*p));
+ return {zone:z+(lat>=0?'N':'S'),x:k*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000,
+  y:k*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720))+(lat<0?1e7:0)}}
+function toDMS(v,pos,neg){let s=Math.round(Math.abs(v)*36000)/10;const d=Math.floor(s/3600);s-=d*3600;const m=Math.floor(s/60);return d+'° '+m+"' "+(s-m*60).toFixed(1)+'" '+(v<0?neg:pos)}
+function inPoly(lat,lng,p){let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.lat>lat)!==(b.lat>lat)&&lng<(b.lng-a.lng)*(lat-a.lat)/(b.lat-a.lat)+a.lng)r=!r}return r}
+const tiles={};
+async function elevation(lat,lng){const z=13,n=2**z,x=(lng+180)/360*n,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n,tx=Math.floor(x),ty=Math.floor(y),key=tx+'/'+ty;
+ tiles[key]=tiles[key]||new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.drawImage(im,0,0);ok(g)};im.onerror=()=>{delete tiles[key];no(Error('تعذر تحميل بيانات الارتفاع'))};im.src='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'+z+'/'+key+'.png'});
+ const g=await tiles[key],q=g.getImageData(Math.floor((x-tx)*256),Math.floor((y-ty)*256),1,1).data;return q[0]*256+q[1]+q[2]/256-32768}
+const box=document.createElement('div');box.innerHTML='<h3>أدوات ذكية</h3><button id="tInfo">📍 بطاقة نقطة</button> <button id="tProfile">⛰ مقطع ارتفاعي</button> <button id="tCount">🔢 خدمات داخل المضلع</button> <button id="tExport">💾 تصدير GeoJSON</button><p class="hint">للمقطع: ارسم بأداة قياس المسافة. للعدّ: حمّل الخدمات وارسم بأداة المساحة.</p><p class="hint">استيراد مبانٍ (GeoJSON فيه خاصية height):</p><input id="tImport" type="file" accept=".geojson,.json"><div id="tOut" class="status"></div>';
+$('gis').appendChild(box);
+const out=t=>$('tOut').innerHTML=t;
+['measureDistance','measureArea','identify','tInfo'].forEach(id=>$(id).addEventListener('click',()=>$('view2d').click()));
+const baseHandle=handleTool;
+handleTool=function(ll){
+ if(tool!=='info')return baseHandle(ll);
+ tool=null;const u=toUTM(ll.lat,ll.lng);
+ const card='<b>'+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6)+'</b><br><span dir="ltr">'+toDMS(ll.lat,'N','S')+' | '+toDMS(ll.lng,'E','W')+'</span><br>UTM '+u.zone+': E '+u.x.toFixed(1)+' | N '+u.y.toFixed(1);
+ out(card+'<br>جارٍ قراءة الارتفاع...');
+ elevation(ll.lat,ll.lng).then(h=>out(card+'<br>الارتفاع التقريبي: '+Math.round(h)+' م')).catch(e=>out(card+'<br>'+e.message));
+};
+$('tInfo').onclick=()=>{tool='info';out('اضغط على الخريطة.')};
+$('tProfile').onclick=async()=>{const p=drawPoints.slice();if(p.length<2)return out('ارسم خطًا بأداة قياس المسافة أولًا.');
+ out('جارٍ حساب المقطع...');const seg=p.slice(1).map((b,i)=>map.distance(p[i],b)),total=seg.reduce((a,b)=>a+b,0),pts=[];
+ for(let k=0;k<=60;k++){let d=total*k/60,i=0;while(i<seg.length-1&&d>seg[i])d-=seg[i++];const t=seg[i]?d/seg[i]:0;pts.push([p[i].lat+(p[i+1].lat-p[i].lat)*t,p[i].lng+(p[i+1].lng-p[i].lng)*t])}
+ try{const h=await Promise.all(pts.map(q=>elevation(q[0],q[1]))),lo=Math.min(...h),hi=Math.max(...h),line=h.map((v,i)=>(i*5)+','+(90-(v-lo)/(hi-lo||1)*80).toFixed(1)).join(' ');
+  out('<svg viewBox="0 0 300 100" width="100%"><polyline fill="none" stroke="#315bdc" stroke-width="2" points="'+line+'"/></svg>البداية (يسار) '+Math.round(h[0])+' م ← النهاية '+Math.round(h[60])+' م<br>أدنى '+Math.round(lo)+' م | أعلى '+Math.round(hi)+' م | الطول '+(total/1000).toFixed(2)+' كم')}catch(e){out(e.message)}};
+$('tCount').onclick=()=>{if(drawPoints.length<3)return out('ارسم مضلعًا بأداة المساحة أولًا.');if(!serviceFeatures.length)return out('حمّل الخدمات أولًا من قسم الخدمات.');
+ const c={};let n=0;serviceFeatures.forEach(f=>{if(inPoly(f.lat,f.lon,drawPoints)){c[f.kind]=(c[f.kind]||0)+1;n++}});const km=sphericalArea(drawPoints)/1e6;
+ out('داخل المضلع: '+n+' خدمة من المحمّلة<br>المساحة '+km.toFixed(3)+' كم² | الكثافة '+(n/km).toFixed(1)+' خدمة/كم²<br>'+Object.entries(c).map(x=>x[0]+': '+x[1]).join('<br>'))};
+$('tExport').onclick=()=>{const c=drawPoints.map(p=>[p.lng,p.lat]);const f=serviceFeatures.map(s=>({type:'Feature',properties:{name:s.name,kind:s.kind},geometry:{type:'Point',coordinates:[s.lon,s.lat]}}));
+ if(c.length)f.push({type:'Feature',properties:{name:'رسم المستخدم'},geometry:c.length>1?{type:'LineString',coordinates:c}:{type:'Point',coordinates:c[0]}});
+ if(!f.length)return out('لا يوجد ما يمكن تصديره.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'FeatureCollection',features:f})],{type:'application/geo+json'}));a.download='gis_matrix.geojson';a.click();out('تم تصدير '+f.length+' عنصر.')};
+$('tImport').onchange=async e=>{try{userData=JSON.parse(await e.target.files[0].text());const l=L.geoJSON(userData).addTo(map);$('view2d').click();map.fitBounds(l.getBounds());addUser3D();out('تم الاستيراد. افتح 3D لرؤية المجسمات.')}catch(err){out('ملف غير صالح. المطلوب GeoJSON بإحداثيات WGS84.')}};
+Object.assign(serviceTypes,{clinic:['amenity','clinic','عيادة'],bank:['amenity','bank','بنك'],restaurant:['amenity','restaurant','مطعم'],cafe:['amenity','cafe','مقهى'],worship:['amenity','place_of_worship','دار عبادة'],university:['amenity','university','جامعة'],post:['amenity','post_office','مكتب بريد'],supermarket:['shop','supermarket','سوبر ماركت'],hotel:['tourism','hotel','فندق']});
+['clinic','bank','restaurant','cafe','worship','university','post','supermarket','hotel'].forEach(k=>$('serviceType').add(new Option(serviceTypes[k][2],k)));
+/* ===== التحليل المكاني (Turf.js) ===== */
+const sec=document.createElement('div');sec.innerHTML='<h3>أدوات الذكاء الاصطناعي والتحليل الجغرافي</h3><p class="hint">المنطقة B: ارسمها بأداة قياس المساحة. الطبقة A: ملف مستورد أو الخدمات المحمّلة.</p><label class="hint">نصف القطر بالمتر <input id="aR" type="number" value="500" min="10"></label><br><button data-op="buffer">حرم مكاني Buffer</button> <button data-op="clip">قص Clip</button> <button data-op="intersect">تقاطع Intersect</button> <button data-op="union">دمج Union</button> <button data-op="dissolve">إذابة Dissolve</button> <button data-op="gap">فجوات الخدمة Coverage Gap</button> <button id="aSave">💾 تصدير النتيجة</button><div id="aOut" class="status"></div>';
+$('gis').appendChild(sec);
+let aLayer=null,aResult=null;
+const isPoly=f=>f&&f.geometry&&/Polygon/.test(f.geometry.type);
+function analyze(op,A,B,services,r){
+ const T=turf,fc=T.featureCollection,m={units:'meters'},need=(c,t)=>{if(!c)throw Error(t)};
+ const svc=services.map(s=>T.point([s.lon,s.lat],{name:s.name}));
+ const src=A.length?A:svc,polys=A.filter(isPoly);
+ const one=l=>l.length>1?T.union(fc(l)):l[0];
+ if(op==='buffer'){need(src.length,'استورد طبقة أو حمّل الخدمات أولًا.');need(r>0,'أدخل نصف قطر صحيحًا.');return T.buffer(fc(src),r,m).features}
+ if(op==='dissolve'){need(polys.length,'الأداة تحتاج مضلعات مستوردة.');return [one(polys)]}
+ need(B,'ارسم المنطقة B أولًا (3 نقاط على الأقل).');
+ if(op==='gap'){need(svc.length,'حمّل الخدمات أولًا.');need(r>0,'أدخل نصف قطر صحيحًا.');const d=T.difference(fc([B,one(T.buffer(fc(svc),r,m).features)]));return d?[d]:[]}
+ if(op==='union'){need(polys.length,'الأداة تحتاج مضلعات مستوردة.');return [T.union(fc([...polys,B]))]}
+ need(src.length,'استورد طبقة أو حمّل الخدمات أولًا.');
+ if(op==='intersect'){need(polys.length,'التقاطع يحتاج مضلعات مستوردة.');return polys.map(p=>T.intersect(fc([p,B]),{properties:p.properties})).filter(Boolean)}
+ return src.map(f=>{if(isPoly(f))return T.intersect(fc([f,B]),{properties:f.properties});if(f.geometry.type==='Point')return T.booleanPointInPolygon(f,B)?f:null;throw Error('القص يدعم النقاط والمضلعات فقط.')}).filter(Boolean);
+}
+sec.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{
+ const out=$('aOut');
+ try{if(typeof turf==='undefined')throw Error('لم يتم تحميل مكتبة التحليل. تحقق من الإنترنت.');
+  const d=userData,A=!d?[]:d.type==='FeatureCollection'?d.features:d.type==='Feature'?[d]:[turf.feature(d)];
+  let B=boundary;if(drawPoints.length>2){const c=drawPoints.map(p=>[p.lng,p.lat]);B=turf.polygon([[...c,c[0]]])}
+  const r=+$('aR').value,res=analyze(b.dataset.op,A,B,serviceFeatures,r);
+  aResult=turf.featureCollection(res);if(aLayer)map.removeLayer(aLayer);
+  aLayer=L.geoJSON(aResult,{style:{color:b.dataset.op==='gap'?'#d63b3b':'#7b3fe4',weight:2,fillOpacity:.3}}).addTo(map);$('view2d').click();
+  const km=res.filter(isPoly).reduce((s,f)=>s+turf.area(f),0)/1e6;
+  let t=b.textContent+': '+res.length+' عنصر'+(km?' | المساحة '+km.toFixed(4)+' كم²':'');
+  if(b.dataset.op==='gap')t+=' | '+(km*1e6/turf.area(B)*100).toFixed(1)+'% من المنطقة خارج مسافة '+r+' م من الخدمات المحمّلة (خط مستقيم)';
+  out.textContent=t;
+ }catch(e){out.textContent=e.message}
+});
+$('aSave').onclick=()=>{if(!aResult||!aResult.features.length){$('aOut').textContent='لا توجد نتيجة للتصدير.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(aResult)],{type:'application/geo+json'}));a.download='analysis.geojson';a.click()};
+/* ===== بيانات واستيراد وطباعة ===== */
+let boundary=null,bLayer=null;
+function parseCSV(text){const rows=[];let row=[],c='',q=false;text=text.replace(/^\uFEFF/,'');
+ for(let i=0;i<text.length;i++){const x=text[i];if(q){if(x==='"'){if(text[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===','){row.push(c);c=''}else if(x==='\n'){row.push(c);rows.push(row);row=[];c=''}else if(x!=='\r')c+=x}
+ if(c||row.length){row.push(c);rows.push(row)}
+ const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase()),la=head.findIndex(h=>['lat','latitude','y','خط العرض'].includes(h)),lo=head.findIndex(h=>['lon','lng','long','longitude','x','خط الطول'].includes(h));
+ if(la<0||lo<0)throw Error('CSV يحتاج عمودي lat و lon');
+ const features=rows.filter(r=>r[la]?.trim()&&r[lo]?.trim()&&Math.abs(+r[la])<=90&&Math.abs(+r[lo])<=180).map(r=>({type:'Feature',properties:Object.fromEntries(head.map((h,i)=>[h,r[i]])),geometry:{type:'Point',coordinates:[+r[lo],+r[la]]}}));
+ if(!features.length)throw Error('لا توجد إحداثيات صالحة');return {type:'FeatureCollection',features}}
+function parseKML(text){const x=new DOMParser().parseFromString(text,'text/xml'),features=[],co=e=>e.textContent.trim().split(/\s+/).map(s=>s.split(',').slice(0,2).map(Number));
+ x.querySelectorAll('Placemark').forEach(p=>{const properties={name:p.querySelector('name')?.textContent||''},add=(type,coordinates)=>features.push({type:'Feature',properties,geometry:{type,coordinates}});
+  p.querySelectorAll('Point coordinates').forEach(e=>add('Point',co(e)[0]));p.querySelectorAll('LineString coordinates').forEach(e=>add('LineString',co(e)));p.querySelectorAll('Polygon outerBoundaryIs coordinates').forEach(e=>add('Polygon',[co(e)]))});
+ if(!features.length)throw Error('لا توجد معالم في ملف KML');return {type:'FeatureCollection',features}}
+$('tImport').accept='.geojson,.json,.csv,.kml';
+$('tImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const t=await f.text();userData=/\.csv$/i.test(f.name)?parseCSV(t):/\.kml$/i.test(f.name)?parseKML(t):JSON.parse(t);
+  const l=L.geoJSON(userData).addTo(map);$('view2d').click();map.fitBounds(l.getBounds());addUser3D();out('تم استيراد الطبقة A.')}catch(err){out('تعذر الاستيراد: '+err.message)}};
+const more=document.createElement('div');more.innerHTML='<h3>بيانات من الإنترنت</h3><input id="bName" placeholder="اسم مدينة أو مركز أو محافظة"><button id="bLoad">🗺 تحميل الحدود</button> <button id="jBtn">🔗 ربط مكاني Spatial Join</button> <button id="pBtn">🖨 طباعة / PDF</button><div id="mOut" class="status"></div>';
+$('gis').appendChild(more);
+const msg=t=>$('mOut').textContent=t;
+$('bLoad').onclick=async()=>{const q=$('bName').value.trim();if(!q)return msg('اكتب اسم المكان.');msg('جارٍ التحميل...');
+ try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=geojson&polygon_geojson=1&limit=5&accept-language=ar&q='+encodeURIComponent(q))).json();
+  const f=r.features.find(x=>/Polygon/.test(x.geometry.type));if(!f)return msg('لا توجد حدود مضلعة لهذا المكان.');
+  boundary=f;if(bLayer)map.removeLayer(bLayer);drawPoints=[];drawLayer.clearLayers();bLayer=L.geoJSON(f,{style:{color:'#d9480f',weight:3,fillOpacity:.05}}).addTo(map);$('view2d').click();map.fitBounds(bLayer.getBounds());
+  msg('المنطقة B: '+f.properties.display_name+' | المصدر: OpenStreetMap')}catch(e){msg('تعذر تحميل الحدود.')}};
+$('jBtn').onclick=()=>{if(typeof turf==='undefined')return msg('مكتبة التحليل غير محملة.');
+ const fs=userData?.features||[],polys=fs.filter(isPoly).concat(!fs.some(isPoly)&&boundary?[boundary]:[]);
+ if(!polys.length||!serviceFeatures.length)return msg('يلزم مضلعات (ملف أو حدود) وخدمات محمّلة.');
+ const res=polys.map((p,i)=>({type:'Feature',geometry:p.geometry,properties:{...p.properties,services:serviceFeatures.filter(s=>turf.booleanPointInPolygon([s.lon,s.lat],p)).length}}));
+ aResult=turf.featureCollection(res);if(aLayer)map.removeLayer(aLayer);aLayer=L.geoJSON(aResult,{onEachFeature:(f,l)=>l.bindPopup('عدد الخدمات: '+f.properties.services)}).addTo(map);
+ msg('تم الربط: '+res.length+' مضلع، '+res.reduce((s,f)=>s+f.properties.services,0)+' خدمة. اضغط على المضلع، أو صدّر النتيجة.')};
+L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+const ph=document.createElement('div');ph.id='printHead';document.body.appendChild(ph);
+$('pBtn').onclick=()=>{const t=prompt('عنوان الخريطة','خريطة GIS MATRIX');if(t===null)return;$('view2d').click();
+ ph.textContent=t+' | ▲ الشمال | WGS84 / Web Mercator | المصدر: © OpenStreetMap | '+new Date().toLocaleDateString('ar-EG')+' | برتقالي: الحدود، بنفسجي: التحليل، أحمر: فجوة، أزرق مخضر: خدمات';setTimeout(()=>window.print(),300)};
+/* ===== كروت أدوات GIS ===== */
+(()=>{const g=$('gis'),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h)e.innerHTML=h;return e};
+const op=n=>g.querySelector('[data-op="'+n+'"]');
+const cards=[
+ ['القياس والإحداثيات'],
+ ['📏','قياس المسافة','يقيس طول خط ترسمه. اضغط الزر، حدد النقاط، ثم «إنهاء القياس».',[$('measureDistance')],'g'],
+ ['⬡','قياس المساحة','يحسب مساحة مضلع (3 نقاط فأكثر). المضلع ده هو «المنطقة B» للتحليل.',[$('measureArea'),finish],'g'],
+ ['📍','بطاقة نقطة','إحداثيات النقطة (عشري وDMS وUTM) وارتفاعها التقريبي.',[$('tInfo'),$('identify')]],
+ ['🎯','الانتقال لإحداثيات','اكتب خط العرض والطول وانتقل للمكان.',[$('coordLat'),$('coordLon'),$('goCoord')]],
+ ['⛰','المقطع الارتفاعي','يرسم تضاريس خط. ارسمه بقياس المسافة أولًا.',[$('tProfile')]],
+ ['البيانات'],
+ ['📂','استيراد طبقة','ملف GeoJSON أو KML أو CSV (بعمودي lat وlon). يصبح «الطبقة A».',[$('tImport')]],
+ ['🗺','تحميل حدود','حدود مدينة أو محافظة من OpenStreetMap، وتصبح المنطقة B.',[$('bName'),$('bLoad')],'p'],
+ ['التحليل المكاني'],
+ ['⭕','حرم مكاني Buffer','نطاق حول كل معلم بنصف القطر المحدد. مفيد لمعرفة المناطق المخدومة.',[op('buffer')],'a'],
+ ['✂️','قص Clip','يُبقي من الطبقة A ما يقع داخل المنطقة B.',[op('clip')],'a'],
+ ['🔀','تقاطع Intersect','المساحة المشتركة بين مضلعات A والمنطقة B.',[op('intersect')],'a'],
+ ['➕','دمج Union','يجمع مضلعات A مع B في شكل واحد.',[op('union')],'a'],
+ ['🫧','إذابة Dissolve','يزيل الحدود الداخلية بين مضلعات A.',[op('dissolve')],'a'],
+ ['🚨','فجوات الخدمة','يلوّن أجزاء B البعيدة عن الخدمات المحمّلة.',[op('gap')],'a'],
+ ['🔢','خدمات داخل المضلع','عدد الخدمات وكثافتها لكل كم².',[$('tCount')],'g'],
+ ['🔗','ربط مكاني','يضيف لكل مضلع عدد الخدمات داخله.',[$('jBtn')],'a']];
+const tail=[$('gisStatus'),$('tOut'),$('aOut'),$('mOut')],radius=$('aR'),clear=$('clearDraw'),save=$('aSave'),exp=$('tExport'),print=$('pBtn');
+const root=el('div','gx');
+const csv=()=>{const fs=aResult?.features?.length?aResult.features.map(f=>({...f.properties,type:f.geometry.type,area_km2:typeof turf!=='undefined'&&isPoly(f)?(turf.area(f)/1e6).toFixed(4):''})):serviceFeatures;
+ if(!fs.length)return msg('لا توجد بيانات للتصدير.');const k=[...new Set(fs.flatMap(Object.keys))],q=v=>{let s=String(v??'');if(/^[=+@-]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[k.map(q),...fs.map(f=>k.map(x=>q(f[x])))].map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='gis_matrix.csv';a.click()};
+const row=list=>{const r=el('div','gx-row');list.forEach(([t,fn])=>{const b=el('button','gx-ex',t);b.onclick=fn;r.appendChild(b)});return r};
+const pdf=['🖨 خريطة PDF',()=>print.click()],csvB=['📊 CSV',csv];
+let hue=0;cards.forEach(c=>{if(c.length===1){hue++;return root.appendChild(el('h4','',c[0]))}
+ const [icon,name,desc,ctrls,kind]=c,d=el('details','gx-card','<summary><i>'+icon+'</i>'+name+'</summary><p>'+desc+'</p>');
+ d.classList.add('c'+hue);ctrls.filter(Boolean).forEach(x=>d.appendChild(x));
+ if(kind==='a')d.appendChild(row([['🌍 GeoJSON',()=>save.click()],csvB,pdf]));
+ if(kind==='g')d.appendChild(row([['🌍 GeoJSON',()=>exp.click()],pdf]));
+ if(kind==='p')d.appendChild(row([pdf]));
+ root.appendChild(d)});
+const card=n=>[...root.querySelectorAll('.gx-card')].find(d=>d.querySelector('[data-op="'+n+'"]'));
+const l1=el('label','gx-set','نطاق الحرم بالمتر'),l2=el('label','gx-set','مسافة التغطية بالمتر'),r2=radius.cloneNode();r2.removeAttribute('id');
+radius.oninput=()=>r2.value=radius.value;r2.oninput=()=>radius.value=r2.value;l1.appendChild(radius);l2.appendChild(r2);
+[['buffer',l1],['gap',l2]].forEach(([n,l])=>card(n).insertBefore(l,op(n)));
+const res=el('div','gx-res','<b>النتيجة</b>');tail.filter(Boolean).forEach(x=>res.appendChild(x));
+const all=el('div','gx-card gx-all','<b>تصدير سريع</b>');all.appendChild(row([['🌍 رسوماتي وخدماتي',()=>exp.click()],csvB,pdf]));all.appendChild(clear);
+/* قسم الخدمات الأصلي يُنقل ولا يُحذف */
+const svc=el('div','gx-card gx-all'),end=$('nearestService').parentElement;let n=$('serviceType').previousElementSibling.previousElementSibling,nodes=[];
+while(n){nodes.push(n);if(n===end)break;n=n.nextElementSibling}
+svc.append(...nodes);
+g.textContent='';g.append(el('h3','','أدوات GIS'),root,res,svc,all);
+/* تظهر نتيجة الأداة الأخيرة فقط */
+const boxes=tail.filter(Boolean),obs=new MutationObserver(m=>{const t=m[m.length-1].target,b=boxes.find(x=>x.contains(t));if(b){boxes.forEach(x=>x.style.display=x===b?'block':'none');res.scrollIntoView({block:'nearest'})}});
+boxes.forEach((x,i)=>{if(i)x.style.display='none';obs.observe(x,{childList:true,subtree:true,characterData:true})});
+})();
+/* ===== التبديل التلقائي لبيانات الدولة المعروضة ===== */
+let inLibya=false,lyLoaded=false;
+function countryCheck(c,z){
+ const now=c.lng>9.3&&c.lng<24.9&&c.lat>19.5&&c.lat<33.3&&z>=5;
+ if(now!==inLibya){inLibya=now;lyLoaded=false;
+  $('clearServices').click();drawLayer.clearLayers();drawPoints=[];drawLine=drawPoly=null;boundary=null;aResult=null;
+  [aLayer,bLayer,roadLayer].forEach(l=>{if(l)map.removeLayer(l)});$('roads').checked=false;
+  $('serviceStatus').textContent=now?'أنت الآن في ليبيا. قرّب على مدينة لتحميل خدماتها.':'قرّب على مدينة ثم حمّل الخدمات.';}
+ 
+}
+map.on('moveend',()=>countryCheck(map.getCenter(),map.getZoom()));
+let tileFails=0;osm.on('tileerror',()=>{if(++tileFails===6&&base===osm){map.removeLayer(osm);base=carto.addTo(map)}});
+/* تعليمات الطريق بالعربي حسب نوع المناورة في Valhalla */
+function arStep(m){const t=m.type,st=(m.street_names||[]).join(' / '),on=st?' في '+st:'',to=st?' إلى '+st:'';
+ if([4,5,6].includes(t))return 'وصلت إلى وجهتك'+(t===5?'، على يمينك':t===6?'، على يسارك':'')+'.';
+ if([1,2,3].includes(t))return 'ابدأ السير'+on+'.';
+ if([26,27].includes(t))return (t===26?'ادخل الدوار':'اخرج من الدوار')+(t===26&&m.roundabout_exit_count?' واخرج من المخرج رقم '+m.roundabout_exit_count:'')+to+'.';
+ const v={9:'انحرف قليلًا لليمين',10:'اتجه يمينًا',11:'اتجه يمينًا بحدة',12:'ارجع للخلف (دوران)',13:'ارجع للخلف (دوران)',14:'اتجه يسارًا بحدة',15:'اتجه يسارًا',16:'انحرف قليلًا لليسار',
+  18:'اسلك المنحدر يمينًا',19:'اسلك المنحدر يسارًا',20:'اخرج من اليمين',21:'اخرج من اليسار',23:'الزم اليمين',24:'الزم اليسار',25:'اندمج مع الطريق',28:'اركب العبّارة',29:'انزل من العبّارة',37:'اندمج يمينًا',38:'اندمج يسارًا'}[t];
+ return (v?v+to:'استمر في السير'+on)+'.'}
+/* ===== كل أداة مكتفية بنفسها ===== */
+(()=>{const g=$('gis'),cards=[...g.querySelectorAll('details.gx-card')],res=g.querySelector('.gx-res'),mk=(t,h,c)=>{const e=document.createElement(t);if(h)e.innerHTML=h;if(c)e.className=c;return e};
+const bar=mk('div','<span></span><button type="button">✅ إنهاء</button><button type="button">✖ إلغاء</button>');bar.id='drawBar';document.body.appendChild(bar);
+let from=null;
+const back=()=>{bar.style.display='none';$('sidebar').style.display='';from?.scrollIntoView({block:'nearest'})};
+const draw=(id,text,card)=>{bar.style.display='flex';from=card;$(id).click();$('sidebar').style.display='none';bar.firstChild.textContent=text};
+bar.children[1].onclick=()=>{finish.click();back();if(from&&res)from.appendChild(res)};
+bar.children[2].onclick=()=>{$('clearDraw').click();back()};
+const specs={
+ 'قياس المسافة':[['line'],'اضغط «ارسم خط»، المس نقطتين أو أكثر على الخريطة، ثم «إنهاء» من الشريط.'],
+ 'قياس المساحة':[['area'],'اضغط «ارسم منطقة»، المس 3 نقاط أو أكثر حول المكان، ثم «إنهاء».'],
+ 'بطاقة نقطة':[[],'اضغط «بطاقة نقطة» ثم المس المكان على الخريطة.'],
+ 'الانتقال لإحداثيات':[[],'اكتب خط العرض (مثل 27.18) وخط الطول (مثل 31.17) ثم اضغط الانتقال.'],
+ 'المقطع الارتفاعي':[['line'],'1) ارسم خطًا. 2) اضغط «مقطع ارتفاعي».'],
+ 'استيراد طبقة':[[],'اختر ملفًا من جهازك، وستظهر معالمه على الخريطة.'],
+ 'تحميل حدود':[[],'اكتب اسم المدينة أو المحافظة ثم «تحميل الحدود».'],
+ 'حرم مكاني Buffer':[['file','svc'],'1) حمّل خدمات أو ملفًا. 2) حدد النطاق. 3) شغّل الأداة.'],
+ 'قص Clip':[['file','svc','area'],'1) حمّل خدمات أو ملفًا. 2) ارسم المنطقة. 3) شغّل الأداة.'],
+ 'تقاطع Intersect':[['file','area'],'1) استورد ملف مضلعات. 2) ارسم المنطقة. 3) شغّل الأداة.'],
+ 'دمج Union':[['file','area'],'1) استورد ملف مضلعات. 2) ارسم المنطقة. 3) شغّل الأداة.'],
+ 'إذابة Dissolve':[['file'],'1) استورد ملف مضلعات. 2) شغّل الأداة.'],
+ 'فجوات الخدمة':[['svc','area'],'1) حمّل نوع الخدمة. 2) ارسم المنطقة. 3) حدد المسافة وشغّل.'],
+ 'خدمات داخل المضلع':[['svc','area'],'1) حمّل الخدمات. 2) ارسم المنطقة. 3) اضغط زر العدّ.'],
+ 'ربط مكاني':[['file','svc'],'1) حمّل الخدمات. 2) استورد ملف مضلعات. 3) شغّل الربط.']};
+const states=[];
+cards.forEach(d=>{const sum=d.querySelector('summary'),name=sum.lastChild.textContent.trim(),spec=specs[name];if(!spec)return;const [needs,steps]=spec;
+ const box=mk('div','<div class="gx-steps"><b>طريقة الاستخدام:</b> '+steps+'</div>','gx-need');
+ const btn=(t,fn)=>{const b=mk('button',t);b.type='button';b.onclick=fn;box.appendChild(b)};
+ if(needs.includes('svc')){const sel=$('serviceType').cloneNode(true);sel.removeAttribute('id');sel.onchange=()=>$('serviceType').value=sel.value;box.appendChild(sel);
+  btn('📥 حمّل الخدمات',()=>{$('serviceType').value=sel.value;from=d;d.appendChild(res);$('mOut').textContent='جارٍ تحميل الخدمات للمنطقة الظاهرة...';$('loadServices').click()})}
+ if(needs.includes('file'))btn('📂 استورد ملف',()=>{d.appendChild(res);$('tImport').click()});
+ if(needs.includes('line'))btn('✏️ ارسم خط',()=>draw('measureDistance','ارسم الخط على الخريطة',d));
+ if(needs.includes('area'))btn('⬡ ارسم منطقة',()=>draw('measureArea','حدد المنطقة (3 نقاط أو أكثر)',d));
+ if(needs.includes('line')||needs.includes('area'))btn('🗑 مسح الرسم',()=>$('clearDraw').click());
+ if(needs.length){const s=mk('div','','gx-state');box.appendChild(s);states.push([s,needs])}
+ sum.after(d.querySelector('p'),box);
+ d.addEventListener('toggle',()=>{if(!d.open)return;cards.forEach(o=>{if(o!==d)o.open=false});d.appendChild(res);update()})});
+['measureDistance','measureArea'].forEach(id=>{const b=$(id);b.addEventListener('click',()=>{if(bar.style.display!=='flex')draw2(id,b.closest('details'))})});
+function draw2(id,d){from=d;$('sidebar').style.display='none';bar.firstChild.textContent=id==='measureArea'?'حدد المنطقة':'ارسم الخط';bar.style.display='flex'}
+finish.style.display='none';
+function update(){states.forEach(([s,n])=>{const t=[];if(n.includes('svc'))t.push((serviceFeatures.length?'✅':'⬜')+' خدمات: '+serviceFeatures.length);if(n.includes('file'))t.push((userData?'✅':'⬜')+' ملف');
+ if(n.includes('line'))t.push((drawPoints.length>1?'✅':'⬜')+' خط مرسوم');if(n.includes('area'))t.push((drawPoints.length>2||boundary?'✅':'⬜')+' منطقة');s.textContent=t.join(' | ')})}
+setInterval(update,800);
+new MutationObserver(()=>{$('mOut').textContent=$('serviceStatus').textContent}).observe($('serviceStatus'),{childList:true,characterData:true,subtree:true});
+})();
+/* ===== خدمات تلقائية + خدمات المستخدم ===== */
+let mine=[];try{mine=JSON.parse(localStorage.getItem('myServices'))||[]}catch(e){}
+const mineLayer=L.layerGroup().addTo(map);
+const pin=f=>{const d=document.createElement('div');d.textContent=f.name+' — '+f.kind;L.circleMarker([f.lat,f.lon],{radius:8,color:'#fff',weight:2,fillColor:'#f59e0b',fillOpacity:1}).bindPopup(d).addTo(mineLayer)};
+mine.forEach(pin);
+const mergeMine=()=>{mine.forEach(f=>{if(!serviceFeatures.includes(f)&&map.getBounds().contains([f.lat,f.lon]))serviceFeatures.push(f)})};
+let loaded=null,busy=false,timer=null;
+const fetchServices=$('loadServices').onclick;
+$('loadServices').onclick=async()=>{busy=true;const b=map.getBounds().pad(0),before=serviceFeatures;try{await fetchServices()}finally{busy=false}if(serviceFeatures!==before)loaded=b;mergeMine()};
+function auto(){clearTimeout(timer);timer=setTimeout(()=>{if(busy||map.getZoom()<13||$('map2d').style.display==='none'||tool)return;if(loaded&&loaded.contains(map.getBounds()))return;$('loadServices').click()},1500)}
+map.on('moveend',auto);auto();
+$('clearServices').addEventListener('click',()=>{loaded=null});
+const add=document.createElement('div');add.innerHTML='<p class="hint">الخدمات تظهر تلقائيًا عند التقريب على مدينة (من OpenStreetMap). ولإضافة خدمة من عندك:</p><input id="myName" placeholder="اسم الخدمة"><select id="myKind"></select><button id="myAdd">➕ حدد مكانها على الخريطة</button>';
+$('serviceStatus').before(add);
+Object.values(serviceTypes).forEach(v=>$('myKind').add(new Option(v[2],v[2])));
+$('myAdd').onclick=()=>{if(!$('myName').value.trim()){$('serviceStatus').textContent='اكتب اسم الخدمة أولًا.';return}$('view2d').click();tool='addsvc';$('sidebar').style.display='none'};
+const handleBefore=handleTool;
+handleTool=function(ll){if(tool!=='addsvc')return handleBefore(ll);tool=null;
+ const f={lat:ll.lat,lon:ll.lng,name:$('myName').value.trim(),kind:$('myKind').value};mine.push(f);serviceFeatures.push(f);pin(f);
+ try{localStorage.setItem('myServices',JSON.stringify(mine))}catch(e){}
+ $('sidebar').style.display='';$('myName').value='';$('serviceStatus').textContent='تمت إضافة: '+f.name+' (محفوظة في هذا المتصفح).'};
+})();
+</script></body></html>
